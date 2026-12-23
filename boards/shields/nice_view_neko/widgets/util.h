@@ -5,24 +5,24 @@
 
 #pragma once
 
+#include <zephyr/kernel.h>
 #include <lvgl.h>
 #include <zmk/endpoints.h>
 
 #define SCREEN_WIDTH 68
 #define SCREEN_HEIGHT 160
 
-/*
- * The screen is treated as a virtual portrait surface, 68 px wide and 160 px
- * tall. Each 68x68 canvas is drawn upright, rotated 270°, and aligned
- * TOP_RIGHT with an x offset of -SLICE_*_START, which places its local row 0
- * at that virtual row.
- */
-#define SLICE_PET_START 0
-#define SLICE_STATUS_START 68
+/* Vertical offsets (px from the top of the screen) of each 68x68 canvas */
+#define SLICE_STATUS_START 0
+#define SLICE_PET_START 36
 #define SLICE_BOTTOM_START 112
+#define SLICE_WPM_START 44
+
+/* wpm.c draws in screen coordinates; shift them into the WPM canvas */
+#define BUFFER_OFFSET_MIDDLE (-SLICE_WPM_START)
 
 /* Pet slice geometry (local coordinates within the 68x68 pet canvas) */
-#define PET_GROUND_Y 62
+#define PET_GROUND_Y 64
 #define PET_JUMP_PX 8
 
 #define CANVAS_SIZE 68
@@ -48,6 +48,7 @@ struct status_state {
     const char *layer_label;
 #else
     bool connected;
+    uint8_t wpm[10];
 #endif
 };
 

@@ -47,6 +47,14 @@ config NICE_VIEW_NEKO_SCROLL_TIMEOUT_MS
     int "How long the pet keeps chasing after the last encoder tick"
     default 2000
 
+config NICE_VIEW_NEKO_WPM_FIXED_RANGE
+    bool "Enable fixed range for WPM gauge/chart"
+    default y
+
+config NICE_VIEW_NEKO_WPM_FIXED_RANGE_MAX
+    int "Fixed range maximum for WPM gauge/chart"
+    default 100
+
 config NICE_VIEW_WIDGET_STATUS
     select LV_USE_LABEL
     select LV_USE_IMAGE

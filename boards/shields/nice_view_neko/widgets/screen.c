@@ -50,7 +50,7 @@ static sys_slist_t widgets = SYS_SLIST_STATIC_INIT(&widgets);
  **/
 
 static void draw_status(lv_obj_t *widget, const struct status_state *state) {
-    lv_obj_t *canvas = lv_obj_get_child(widget, 1);
+    lv_obj_t *canvas = lv_obj_get_child(widget, 0);
     fill_background(canvas);
 
     draw_output_status(canvas, state);
@@ -311,14 +311,16 @@ int zmk_widget_screen_init(struct zmk_widget_screen *widget, lv_obj_t *parent) {
     lv_obj_set_style_bg_color(widget->obj, LVGL_BACKGROUND, LV_PART_MAIN);
     lv_obj_set_style_bg_opa(widget->obj, LV_OPA_COVER, LV_PART_MAIN);
 
-    lv_obj_t *pet_canvas = lv_canvas_create(widget->obj);
-    lv_obj_align(pet_canvas, LV_ALIGN_TOP_RIGHT, -SLICE_PET_START, 0);
-    lv_canvas_set_buffer(pet_canvas, widget->cbuf_pet, CANVAS_SIZE, CANVAS_SIZE,
-                         CANVAS_COLOR_FORMAT);
-
+    /* Children in z-order: status (0), pet (1) drawn over the empty lower half
+     * of the status canvas, bottom (2). */
     lv_obj_t *status = lv_canvas_create(widget->obj);
     lv_obj_align(status, LV_ALIGN_TOP_RIGHT, -SLICE_STATUS_START, 0);
     lv_canvas_set_buffer(status, widget->cbuf_status, CANVAS_SIZE, CANVAS_SIZE,
+                         CANVAS_COLOR_FORMAT);
+
+    lv_obj_t *pet_canvas = lv_canvas_create(widget->obj);
+    lv_obj_align(pet_canvas, LV_ALIGN_TOP_RIGHT, -SLICE_PET_START, 0);
+    lv_canvas_set_buffer(pet_canvas, widget->cbuf_pet, CANVAS_SIZE, CANVAS_SIZE,
                          CANVAS_COLOR_FORMAT);
 
     lv_obj_t *bottom = lv_canvas_create(widget->obj);

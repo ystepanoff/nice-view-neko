@@ -19,4 +19,11 @@
     chosen {
         zephyr,display = &nice_view;
     };
+
+    behaviors {
+        wpm_rly: wpm_rly {
+            compatible = "zmk,behavior-wpm-relay";
+            #binding-cells = <1>;
+        };
+    };
 };

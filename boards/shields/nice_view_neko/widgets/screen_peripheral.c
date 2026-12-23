@@ -8,24 +8,23 @@
 LOG_MODULE_DECLARE(zmk, CONFIG_ZMK_LOG_LEVEL);
 
 #include <zmk/event_manager.h>
-#include <zmk/events/activity_state_changed.h>
 #include <zmk/events/battery_state_changed.h>
 #include <zmk/events/usb_conn_state_changed.h>
 #include <zmk/split/bluetooth/peripheral.h>
 #include <zmk/events/split_peripheral_status_changed.h>
-#include <zmk/activity.h>
 #include <zmk/battery.h>
 #include <zmk/ble.h>
 #include <zmk/display.h>
 #include <zmk/usb.h>
 
+#include <string.h>
+#include <zephyr/sys/atomic.h>
+
 #include "battery.h"
 #include "output.h"
-#include "pet.h"
 #include "screen_peripheral.h"
-
-/* Put the napping cat at the bottom of the peripheral screen. */
-#define SLICE_PET_PERIPHERAL_START 92
+#include "wpm.h"
+#include "wpm_relay.h"
 
 static sys_slist_t widgets = SYS_SLIST_STATIC_INIT(&widgets);
 
@@ -39,6 +38,15 @@ static void draw_status(lv_obj_t *widget, const struct status_state *state) {
 
     draw_output_status(canvas, state);
     draw_battery_status(canvas, state);
+
+    rotate_canvas(canvas);
+}
+
+static void draw_wpm(lv_obj_t *widget, const struct status_state *state) {
+    lv_obj_t *canvas = lv_obj_get_child(widget, 1);
+    fill_background(canvas);
+
+    draw_wpm_status(canvas, state);
 
     rotate_canvas(canvas);
 }
@@ -107,24 +115,35 @@ ZMK_DISPLAY_WIDGET_LISTENER(widget_peripheral_status, struct peripheral_status_s
 ZMK_SUBSCRIPTION(widget_peripheral_status, zmk_split_peripheral_status_changed);
 
 /**
- * Activity -> pause/resume pet animation
+ * WPM relayed from the central
  **/
 
-struct pet_activity_state {
-    bool active;
-};
+/* The central only reports WPM when it changes, so sample the last relayed
+ * value on a fixed tick to keep the graph's x-axis in time. */
+#define WPM_SAMPLE_MS 1000
 
-static void pet_activity_update_cb(struct pet_activity_state state) {
-    pet_set_active(state.active);
+static atomic_t relayed_wpm;
+
+/* Called from the split transport context: store only, draw on the LVGL tick. */
+void screen_peripheral_set_wpm(uint8_t wpm) { atomic_set(&relayed_wpm, wpm); }
+
+static void wpm_sample_cb(lv_timer_t *timer) {
+    uint8_t wpm = (uint8_t)atomic_get(&relayed_wpm);
+    struct zmk_widget_screen *widget;
+    SYS_SLIST_FOR_EACH_CONTAINER(&widgets, widget, node) {
+        bool idle = wpm == 0;
+        for (size_t i = 0; idle && i < ARRAY_SIZE(widget->state.wpm); i++) {
+            idle = widget->state.wpm[i] == 0;
+        }
+        if (idle) {
+            continue; /* graph already flat at zero; skip the redraw */
+        }
+
+        memmove(&widget->state.wpm[0], &widget->state.wpm[1], sizeof(widget->state.wpm) - 1);
+        widget->state.wpm[ARRAY_SIZE(widget->state.wpm) - 1] = wpm;
+        draw_wpm(widget->obj, &widget->state);
+    }
 }
-
-static struct pet_activity_state pet_activity_get_state(const zmk_event_t *eh) {
-    return (struct pet_activity_state){.active = zmk_activity_get_state() == ZMK_ACTIVITY_ACTIVE};
-}
-
-ZMK_DISPLAY_WIDGET_LISTENER(widget_pet_activity, struct pet_activity_state,
-                            pet_activity_update_cb, pet_activity_get_state)
-ZMK_SUBSCRIPTION(widget_pet_activity, zmk_activity_state_changed);
 
 /**
  * Initialization
@@ -141,17 +160,15 @@ int zmk_widget_screen_init(struct zmk_widget_screen *widget, lv_obj_t *parent) {
     lv_canvas_set_buffer(status, widget->cbuf_status, CANVAS_SIZE, CANVAS_SIZE,
                          CANVAS_COLOR_FORMAT);
 
-    lv_obj_t *pet_canvas = lv_canvas_create(widget->obj);
-    lv_obj_align(pet_canvas, LV_ALIGN_TOP_RIGHT, -SLICE_PET_PERIPHERAL_START, 0);
-    lv_canvas_set_buffer(pet_canvas, widget->cbuf_pet, CANVAS_SIZE, CANVAS_SIZE,
-                         CANVAS_COLOR_FORMAT);
+    lv_obj_t *wpm = lv_canvas_create(widget->obj);
+    lv_obj_align(wpm, LV_ALIGN_TOP_RIGHT, -SLICE_WPM_START, 0);
+    lv_canvas_set_buffer(wpm, widget->cbuf_wpm, CANVAS_SIZE, CANVAS_SIZE, CANVAS_COLOR_FORMAT);
 
     sys_slist_append(&widgets, &widget->node);
     widget_battery_status_init();
     widget_peripheral_status_init();
-    widget_pet_activity_init();
-
-    pet_attach_canvas(pet_canvas);
+    draw_wpm(widget->obj, &widget->state);
+    lv_timer_create(wpm_sample_cb, WPM_SAMPLE_MS, NULL);
 
     return 0;
 }
