@@ -12,9 +12,14 @@
 #define SCREEN_WIDTH 68
 #define SCREEN_HEIGHT 160
 
-#define SLICE_PET_START 0
-#define SLICE_STATUS_START 68
+/* Vertical offsets (px from the top of the screen) of each 68x68 canvas */
+#define SLICE_STATUS_START 0
+#define SLICE_PET_START 36
 #define SLICE_BOTTOM_START 112
+#define SLICE_WPM_START 44
+
+/* wpm.c draws in screen coordinates; shift them into the WPM canvas */
+#define BUFFER_OFFSET_MIDDLE (-SLICE_WPM_START)
 
 /* Pet slice geometry (local coordinates within the 68x68 pet canvas) */
 #define PET_GROUND_Y 64
@@ -43,6 +48,7 @@ struct status_state {
     const char *layer_label;
 #else
     bool connected;
+    uint8_t wpm[10];
 #endif
 };
 

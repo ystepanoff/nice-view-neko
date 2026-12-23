@@ -6,17 +6,20 @@ of the pet from my [QMK Sofle config](https://github.com/ystepanoff/sofle-rev2-q
 
 ## Layout
 
-The central (left) screen is the cat's playground on top, with output status
-(USB/BLE) and battery in the middle, and BLE profile dots plus the active
-layer name at the bottom.
+The central (left) screen shows output status (USB/BLE) and battery on top,
+the cat's playground right under the battery, and BLE profile dots plus the
+active layer name at the bottom.
 
-The peripheral (right) screen shows connection and battery status on top —
-and a napping twin of the cat at the bottom.
+The peripheral (right) screen shows connection and battery status on top and
+a WPM gauge with a history graph below. WPM is computed on the central and
+relayed to the peripheral (on change) through a
+tiny global-locality behavior (`wpm_rly`) defined by the shield; the graph
+samples the latest value once a second.
 
 ## What the cat does
 
 The pet runs on the central half, where everything it reacts to is directly
-observable — no state crosses the split. In priority order:
+observable — no pet state crosses the split. In priority order:
 
 | State | Trigger |
 |---|---|

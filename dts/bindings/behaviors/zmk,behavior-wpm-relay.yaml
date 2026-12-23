@@ -1,0 +1,5 @@
+description: Relays the central's WPM to the peripheral display
+
+compatible: "zmk,behavior-wpm-relay"
+
+include: one_param.yaml
